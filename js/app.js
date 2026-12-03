@@ -41,14 +41,19 @@
         arch.push({ tipo: a[0], et: a[1], path: a[2], peso: a[3], th: s.th });
       });
     });
-    (p.fp || []).forEach(function (u, i) { arch.splice(i, 0, { tipo: 'producto', et: 'Foto de producto ' + (i + 1), path: u, peso: 0 }); });
+    // fotos de producto validadas: fpt guarda el tipo de cada una (grupo, individual, uso, medida, empaque...). Las de empaque van en su sección.
+    (p.fp || []).forEach(function (u, i) {
+      var sub = (p.fpt && p.fpt[i]) || '', emp = sub === 'empaque';
+      arch.splice(i, 0, { tipo: emp ? 'empaque' : 'producto', sub: sub, n: i + 1, et: (emp ? 'Empaque ' : 'Foto de producto ') + (i + 1) + (sub && !emp ? ' · ' + sub : ''), path: u, peso: 0 });
+    });
     p.arch = arch;
     p.yt = p.yt || [];
     p.nF = arch.filter(function (a) { return a.tipo !== 'video' && a.tipo !== 'pdf'; }).length;
     p.nR = p.sets.length;
     p.nV = arch.filter(function (a) { return a.tipo === 'video'; }).length + p.yt.length;
     p.nP = arch.filter(function (a) { return a.tipo === 'pdf'; }).length + (p.fi ? 1 : 0);
-    p.th = (p.sets[0] && p.sets[0].th) || (p.fp && p.fp[0]) || (arch[0] && arch[0].path);
+    var fp1 = (p.fp || []).filter(function (u, i) { return !(p.fpt && p.fpt[i] === 'empaque'); })[0] || (p.fp && p.fp[0]);
+    p.th = (p.sets[0] && p.sets[0].th) || fp1 || (arch[0] && arch[0].path);
     TOT.fotos += p.nF; TOT.videos += p.nV; TOT.pdf += p.nP;
     p.busq = sinTildes([p.t, p.tr || '', p.cod, MARCAS[p.m].nombre, p.c.join(' '), p.d || '', arch.map(function (a) { return nombreArchivo(a.path); }).join(' ')].join(' ')).replace(/[_\-]/g, ' ');
   });
@@ -59,7 +64,7 @@
   var seleccion = {}; // path -> {path, prod}
 
   function leerOpciones() {
-    var d = { medida: 'orig', ajuste: 'contain', formato: 'jpg', calidad: 'media', ancho: 1000, alto: '' };
+    var d = { medida: 'orig', ajuste: 'contain', formato: 'jpg', calidad: 'media', ancho: 1000, alto: '', inc: 'ambos' };
     try { var g = JSON.parse(localStorage.getItem('recursos_opc') || 'null'); if (g) Object.keys(d).forEach(function (k) { if (g[k] !== undefined) d[k] = g[k]; }); } catch (e) {}
     return d;
   }
@@ -234,6 +239,29 @@
     var n = nombreArchivo(path).replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_').replace(/_+/g, '_');
     return n + sufijo() + '.' + opc.formato;
   }
+  // Nombre de descarga de una foto de producto: CODIGO_NN_tipo_medida.ext (ej.: A501008_03_uso_1000x1000.jpg).
+  // NN = número de la foto en el orden de Caro; tipo = grupo, individual, uso, medida, empaque...; medida = la que elegiste.
+  function medidaTxt() { var s = sufijo(); return s ? s.slice(1).replace(/^w(\d+)$/, '$1px') : 'original'; }
+  function limpio(t) { return String(t).replace(/[^\w\-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''); }
+  function nombreFoto(p, a, cod) {
+    if (!p || !a) return null;
+    var c = limpio(cod || p.cod || '');
+    if (c && (a.tipo === 'producto' || a.tipo === 'empaque') && a.n) {
+      var t = a.tipo === 'empaque' ? 'empaque' : (a.sub || 'producto');
+      return c + '_' + String(a.n).padStart(2, '0') + '_' + limpio(t) + '_' + medidaTxt() + '.' + opc.formato;
+    }
+    return nombreSalida(a.path);
+  }
+  function nombreDe(it) {
+    var a = it.prod && it.prod.arch.filter(function (x) { return x.path === it.path; })[0];
+    return nombreFoto(it.prod, a) || nombreSalida(it.path);
+  }
+  // Qué fotos de producto/empaque se bajan: solo producto, producto y empaque, o solo empaque (opción «inc»).
+  function incluye(a) {
+    if (a.tipo === 'producto') return opc.inc !== 'emp';
+    if (a.tipo === 'empaque') return opc.inc !== 'prod';
+    return false;   // el material de redes no depende de esta opción
+  }
   function urlDescarga(path) { return wsrv(url(path), paramsDescarga()); }
   function resumenOpc() {
     var m = MEDIDAS.filter(function (x) { return x[0] === opc.medida; })[0];
@@ -241,6 +269,7 @@
     if (FIJAS[opc.medida] || (opc.medida === 'perso' && opc.ancho && opc.alto)) t += ', ' + (opc.ajuste === 'contain' ? 'sin recortar' : 'recortada al centro');
     t += ' · ' + opc.formato.toUpperCase();
     if (opc.formato !== 'png') t += ' · calidad ' + CALIDAD[opc.calidad][1].toLowerCase();
+    t += ' · ' + { prod: 'solo producto', ambos: 'producto y empaque', emp: 'solo empaque' }[opc.inc || 'ambos'];
     return t;
   }
 
@@ -259,6 +288,7 @@
       '<div class="op" id="op-ajuste-caja"><label class="t">Si la foto no calza con la medida</label>' + seg('ajuste', [['contain', 'Sin recortar', 'agrega bordes blancos'], ['cover', 'Recortar al centro', 'llena todo el espacio']]) + '</div>' +
       '<div class="op"><label class="t">Formato</label>' + seg('formato', [['jpg', 'JPG', 'más liviano'], ['png', 'PNG', 'sin pérdida'], ['webp', 'WEBP', 'para web']]) + '</div>' +
       '<div class="op" id="op-cal-caja"><label class="t">Peso</label>' + seg('calidad', [['alta', 'Alta calidad', 'más pesado'], ['media', 'Equilibrado', 'recomendado'], ['liviana', 'Liviano', 'para WhatsApp o web']]) + '</div>' +
+      '<div class="op" style="grid-column:1/-1"><label class="t">Fotos de producto que se bajan en el ZIP</label>' + seg('inc', [['prod', 'Solo producto', 'sin empaque'], ['ambos', 'Producto y empaque', 'las dos'], ['emp', 'Solo empaque', 'caja y envase']]) + '</div>' +
       '</div><div class="op-resumen" id="op-resumen">Vas a descargar: <b>' + esc(resumenOpc()) + '</b></div></div>';
   }
   function refrescarOpciones() {
@@ -300,6 +330,7 @@
     var m = MARCAS[p.m];
     var grupos = [
       ['producto', 'Fotos del producto (fondo blanco)', function (a) { return a.tipo === 'producto'; }, tarjetaFoto],
+      ['empaque', 'Empaque', function (a) { return a.tipo === 'empaque'; }, tarjetaFoto],
       ['post', 'Fotos para publicaciones', function (a) { return a.tipo === 'post' || a.tipo === 'banner'; }, tarjetaFoto],
       ['historia', 'Historias (formato vertical)', function (a) { return a.tipo === 'historia'; }, tarjetaFoto],
       ['video', 'Videos', function (a) { return a.tipo === 'video'; }, tarjetaVideo],
@@ -311,14 +342,14 @@
       (p.cod ? '<span class="cod">Código ' + esc(p.cod) + '</span>' : '') +
       (p.d ? '<p class="desc">' + esc(p.d) + '</p>' : '') +
       '<p>' + [p.nF ? p.nF + ' fotos' : '', p.nV ? p.nV + ' videos' : '', p.nP ? p.nP + ' PDF' : ''].filter(Boolean).join(' · ') + '</p>' +
-      '<div class="prod-acc">' + (p.nF ? '<button class="btn" id="zip-todo">Descargar todas las fotos (ZIP)</button>' : '') +
+      '<div class="prod-acc">' + (p.nF ? '<button class="btn" id="zip-todo">' + (p.arch.some(function (a) { return a.tipo === 'producto' || a.tipo === 'empaque'; }) ? 'Descargar fotos del producto (ZIP)' : 'Descargar todas las fotos (ZIP)') + '</button>' : '') +
       (p.fi ? '<a class="btn sec" href="' + esc(p.fi) + '" target="_blank" rel="noopener">Ficha técnica (PDF)</a>' : '') +
       '<button class="btn sec" id="copiar">Copiar enlace de este producto</button></div></div></div>';
     if (p.nF) h += panelOpciones();
     grupos.forEach(function (g) {
       var as = p.arch.filter(g[2]);
       if (!as.length) return;
-      var esFoto = g[0] === 'post' || g[0] === 'historia' || g[0] === 'producto';
+      var esFoto = g[0] === 'post' || g[0] === 'historia' || g[0] === 'producto' || g[0] === 'empaque';
       h += '<section class="seccion"><div class="seccion-cab"><h2>' + g[1] + ' <span>(' + as.length + ')</span></h2>' +
         (esFoto ? '<button class="btn sec peq" data-selgrupo="' + g[0] + '">Elegir todas</button>' : '') + '</div>' +
         '<div class="archivos">' + as.map(function (a) { return g[3](a, p); }).join('') + '</div></section>';
@@ -348,9 +379,11 @@
   function descargarUna(path, btn) {
     if (opc.medida === 'perso' && !parseInt(opc.ancho, 10) && !parseInt(opc.alto, 10)) { aviso('Escribe el ancho o el alto que necesitas.'); return; }
     var t = btn.textContent; btn.disabled = true; btn.textContent = 'Preparando…';
+    var pa = productoActual(), fa = pa && pa.arch.filter(function (x) { return x.path === path; })[0];
+    var nom = nombreFoto(pa, fa) || nombreSalida(path);
     traer(urlDescarga(path)).then(function (b) {
-      guardarBlob(b, nombreSalida(path));
-      aviso('Listo: ' + nombreSalida(path) + ' (' + mb(b.size) + ')');
+      guardarBlob(b, nom);
+      aviso('Listo: ' + nom + ' (' + mb(b.size) + ')');
     }).catch(function () {
       window.open(urlDescarga(path), '_blank', 'noopener');
       aviso('Se abrió la foto en otra pestaña: guárdala con clic derecho › Guardar imagen.', 6000);
@@ -368,7 +401,7 @@
       if (i >= total) return Promise.resolve();
       var it = items[i++];
       // Todas las fotos van juntas en la raíz del ZIP (sin una carpeta por producto)
-      var n = it.nombre || nombreSalida(it.path);
+      var n = it.nombre || nombreDe(it);
       if (usados[n]) n = n.replace(/(\.\w+)$/, '_' + (++usados[n]) + '$1'); else usados[n] = 1;
       return traer(urlDescarga(it.path)).then(function (b) { zip.file(n, b); }).catch(function () { fallas++; })
         .then(function () { hechos++; bar.style.width = (hechos / total * 100) + '%'; txt.textContent = hechos + ' de ' + total + ' fotos'; return sig(); });
@@ -441,7 +474,7 @@
   }
   function fotosDe(p) {
     if (!p) return [];
-    var prod = p.arch.filter(function (a) { return a.tipo === 'producto'; });
+    var prod = p.arch.filter(function (a) { return (a.tipo === 'producto' || a.tipo === 'empaque') && incluye(a); });
     var redes = p.arch.filter(function (a) { return a.tipo === 'post' || a.tipo === 'banner' || a.tipo === 'historia'; });
     if (opc.ltipo === 'producto') return prod;
     if (opc.ltipo === 'redes') return redes;
@@ -482,7 +515,7 @@
     document.title = 'Descarga por lista de códigos · Recursos Imex';
     $('#vista-lista').innerHTML = '<nav class="migas"><a href="#/">Inicio</a> › Descarga por lista de códigos</nav>' +
       '<h1 class="lista-h1">Descarga fotos por lista de códigos</h1>' +
-      '<p class="lista-ayuda">Pega los códigos AX (uno por línea o copiando una columna desde Excel) o sube un archivo Excel, CSV o TXT. Te armamos un ZIP con todas las fotos juntas, nombradas por código (D230063_01, D230063_02…), y te avisamos qué códigos no tienen fotos.</p>' +
+      '<p class="lista-ayuda">Pega los códigos AX (uno por línea o copiando una columna desde Excel) o sube un archivo Excel, CSV o TXT. Te armamos un ZIP con todas las fotos juntas, nombradas con el código, el número de foto, el tipo y la medida (por ejemplo D230063_01_grupo_1000x1000.jpg), y te avisamos qué códigos no tienen fotos.</p>' +
       '<div class="lista-grid"><div class="lista-caja"><label class="t" for="l-codigos">Códigos AX</label>' +
       '<textarea id="l-codigos" rows="9" placeholder="BL-G2-7&#10;D230063&#10;A606060">' + esc(lista.codigos.join('\n')) + '</textarea>' +
       '<div class="lista-arch"><label class="btn sec peq" for="l-archivo">Subir Excel, CSV o TXT</label><input type="file" id="l-archivo" accept=".xlsx,.xls,.csv,.txt" hidden><span id="l-arch-n"></span></div></div>' +
@@ -530,7 +563,8 @@
     lista.res.forEach(function (x) {
       if (!x.baja.length) return;
       x.baja.forEach(function (a, i) {
-        var nom = x.cod.replace(/[^\w\-]+/g, '_') + '_' + String(i + 1).padStart(2, '0') + sufijo() + '.' + opc.formato;
+        var nom = nombreFoto(x.p, a, x.cod);
+        if (!nom || (a.tipo !== 'producto' && a.tipo !== 'empaque')) nom = limpio(x.cod) + '_' + String(i + 1).padStart(2, '0') + '_' + (a.tipo === 'historia' ? 'historia' : 'redes') + '_' + medidaTxt() + '.' + opc.formato;
         if (usados[nom]) return; usados[nom] = 1;
         items.push({ path: a.path, prod: x.p, nombre: nom });
       });
@@ -621,7 +655,11 @@
     }
     if (t.id === 'zip-todo') {
       var pp = productoActual();
-      descargarZip(pp.arch.filter(function (a) { return a.tipo !== 'video' && a.tipo !== 'pdf'; }).map(function (a) { return { path: a.path, prod: pp }; }));
+      // Si el producto tiene fotos de producto/empaque, el ZIP lleva solo esas (según la opción); si solo tiene material de redes, lleva todo.
+      var conProd = pp.arch.some(function (a) { return a.tipo === 'producto' || a.tipo === 'empaque'; });
+      var its = pp.arch.filter(function (a) { return a.tipo !== 'video' && a.tipo !== 'pdf' && (conProd ? (a.tipo === 'producto' || a.tipo === 'empaque') && incluye(a) : true); }).map(function (a) { return { path: a.path, prod: pp }; });
+      if (!its.length) { aviso('Este producto no tiene fotos con esa opción. Cambia «Fotos de producto que se bajan en el ZIP».', 6000); return; }
+      descargarZip(its);
       return;
     }
     if (t.id === 'copiar') {
