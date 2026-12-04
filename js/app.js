@@ -124,7 +124,7 @@
         if (p.nP) meta.push(p.nP + ' PDF');
         return '<a class="tarj" href="#/p/' + encodeURIComponent(p.id) + '">' +
           '<div class="tarj-img">' + (p.th ? '<img loading="lazy" alt="" src="' + esc(miniatura(p.th, 400, 400)) + '">' : '') +
-          (p.f >= NUEVO_DESDE ? '<span class="tarj-nuevo">Nuevo</span>' : '') + '</div>' +
+          (p.f >= NUEVO_DESDE ? '<span class="tarj-nuevo">Nuevo</span>' : '') + '<span class="fb-btn" role="button" tabindex="0" data-fb="1" data-fb-etq="Producto completo: ' + esc(p.t) + '" title="Avisar un problema con este producto" aria-label="Avisar un problema con ' + esc(p.t) + '">⚑</span></div>' +
           '<div class="tarj-cuerpo"><span class="tarj-marca">' + esc(MARCAS[p.m].nombre) + '</span>' +
           '<span class="tarj-t">' + esc(p.t) + '</span><span class="tarj-meta">' + meta.join(' · ') + '</span></div></a>';
       }).join('');
