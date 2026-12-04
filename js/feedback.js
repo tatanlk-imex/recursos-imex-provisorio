@@ -89,4 +89,11 @@
   f.setAttribute('aria-label', 'Avisar un problema o dejar un comentario');
   f.innerHTML = '<span aria-hidden="true">⚑</span> Avisar un problema';
   document.body.appendChild(f);
+  var cab = document.querySelector('.cab-in'), ct = document.getElementById('contacto-cab');
+  if (cab) {
+    var t = document.createElement('button');
+    t.type = 'button'; t.id = 'fb-cab'; t.setAttribute('data-fb', '1');
+    t.innerHTML = '<span aria-hidden="true">⚑</span> Avisar un problema';
+    cab.insertBefore(t, ct || null);
+  }
 })();

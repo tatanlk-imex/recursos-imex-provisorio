@@ -242,3 +242,6 @@ select{border:1px solid var(--borde);border-radius:8px;padding:6px 10px;backgrou
 @media(max-width:600px){#fb-flotante{padding:8px 12px}}
 
 .tarj-img{position:relative}
+#fb-cab{background:#ffb703;color:#123a5a;border:0;border-radius:999px;padding:7px 12px;font:700 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+#fb-cab:hover,#fb-cab:focus-visible{background:#fff}
+@media(max-width:700px){#fb-cab{padding:6px 9px;font-size:11px}}
