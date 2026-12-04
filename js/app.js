@@ -303,11 +303,14 @@
     $('#op-resumen').innerHTML = 'Vas a descargar: <b>' + esc(resumenOpc()) + '</b>';
   }
 
+  function btnFb(a) {
+    return '<button type="button" class="fb-btn" data-fb="1" data-fb-etq="' + esc(a.et || '') + '" data-fb-path="' + esc(a.path || '') + '" title="Avisar un problema con esto" aria-label="Avisar un problema con ' + esc(a.et || 'este archivo') + '">⚑</button>';
+  }
   function tarjetaFoto(a, p) {
     var vert = a.tipo === 'historia';
     var sel = !!seleccion[a.path];
     var pesado = a.peso > 2e6;
-    return '<div class="arch' + (sel ? ' sel' : '') + '" data-path="' + esc(a.path) + '">' +
+    return '<div class="arch' + (sel ? ' sel' : '') + '" data-path="' + esc(a.path) + '">' + btnFb(a) +
       '<label class="arch-chk"><input type="checkbox" data-sel="' + esc(a.path) + '"' + (sel ? ' checked' : '') + '> Elegir</label>' +
       '<div class="arch-img' + (vert ? ' vert' : '') + '" data-ver="' + esc(a.path) + '"><img loading="lazy" alt="' + esc(a.et) + '" src="' + esc(miniatura(a.path, 360, vert ? 560 : 360, 'inside')) + '"></div>' +
       '<div class="arch-pie"><span class="arch-n">' + esc(a.et) + '</span>' +
@@ -316,13 +319,13 @@
   }
   function tarjetaVideo(a, p) {
     var pesado = a.peso > 50e6;
-    return '<div class="arch"><div class="video-caja" data-video="' + esc(a.path) + '">' + (a.th ? '<img alt="" loading="lazy" src="' + esc(miniatura(a.th, 360, 480)) + '">' : '') + '<span class="play" aria-label="Reproducir"></span></div>' +
+    return '<div class="arch">' + btnFb(a) + '<div class="video-caja" data-video="' + esc(a.path) + '">' + (a.th ? '<img alt="" loading="lazy" src="' + esc(miniatura(a.th, 360, 480)) + '">' : '') + '<span class="play" aria-label="Reproducir"></span></div>' +
       '<div class="arch-pie"><span class="arch-n">' + esc(a.et) + '</span>' +
       '<span class="arch-p' + (pesado ? ' pesado' : '') + '">' + nombreArchivo(a.path).split('.').pop().toUpperCase() + ' · ' + mb(a.peso) + (pesado ? ' (pesado)' : '') + '</span>' +
       '<div class="arch-b"><a class="btn peq" href="' + esc(url(a.path)) + '" target="_blank" rel="noopener" download>Descargar video</a></div></div></div>';
   }
   function tarjetaPdf(a) {
-    return '<div class="arch"><div class="pdf-ic">PDF</div><div class="arch-pie"><span class="arch-n">' + esc(a.et) + '</span><span class="arch-p">' + mb(a.peso) + '</span>' +
+    return '<div class="arch">' + btnFb(a) + '<div class="pdf-ic">PDF</div><div class="arch-pie"><span class="arch-n">' + esc(a.et) + '</span><span class="arch-p">' + mb(a.peso) + '</span>' +
       '<div class="arch-b"><a class="btn peq" href="' + esc(url(a.path)) + '" target="_blank" rel="noopener">Abrir o descargar</a></div></div></div>';
   }
 
@@ -344,7 +347,8 @@
       '<p>' + [p.nF ? p.nF + ' fotos' : '', p.nV ? p.nV + ' videos' : '', p.nP ? p.nP + ' PDF' : ''].filter(Boolean).join(' · ') + '</p>' +
       '<div class="prod-acc">' + (p.nF ? '<button class="btn" id="zip-todo">' + (p.arch.some(function (a) { return a.tipo === 'producto' || a.tipo === 'empaque'; }) ? 'Descargar fotos del producto (ZIP)' : 'Descargar todas las fotos (ZIP)') + '</button>' : '') +
       (p.fi ? '<a class="btn sec" href="' + esc(p.fi) + '" target="_blank" rel="noopener">Ficha técnica (PDF)</a>' : '') +
-      '<button class="btn sec" id="copiar">Copiar enlace de este producto</button></div></div></div>';
+      '<button class="btn sec" id="copiar">Copiar enlace de este producto</button>' +
+      '<button class="btn sec" data-fb="1" data-fb-etq="Producto completo">⚑ Avisar un problema</button></div></div></div>';
     if (p.nF) h += panelOpciones();
     grupos.forEach(function (g) {
       var as = p.arch.filter(g[2]);

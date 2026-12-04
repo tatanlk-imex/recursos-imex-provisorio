@@ -11,6 +11,8 @@ window.RECURSOS_CONFIG = {
   baseR2: 'https://pub-b2103fb011594be89cfff5a632fbbf9e.r2.dev/',
   redimensionador: 'https://wsrv.nl/',
   correoContacto: 'recursosgraficos@imex.cl',
+  // Correo que recibe los comentarios y correcciones del botón ⚑ (por ahora el mismo de contacto; cambiar aquí).
+  correoFeedback: 'recursosgraficos@imex.cl',
   // Correo de Marketing que recibe el aviso de códigos sin fotos (descarga por lista). Confirmar el correo correcto.
   correoMarketing: 'recursosgraficos@imex.cl'
 };
